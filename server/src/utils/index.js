@@ -1,34 +1,62 @@
-// encryption.ts
-var CryptoJS = require("crypto-js");
+const crypto = require('crypto');
 
-
-// 硬编码密钥
-const SECRET_KEY = '4a453159-9f80-4f22-83a7-ffe2f35cc227'; // 密钥字符串
-
-// 加密函数
-exports.encryptData = function(data) {
-  const key = CryptoJS.enc.Utf8.parse(SECRET_KEY); // 将密钥字符串转为 WordArray
-  const encrypted = CryptoJS.AES.encrypt(data, key, {
-    mode: CryptoJS.mode.ECB,
-    padding: CryptoJS.pad.Pkcs7
-  });
-  return encrypted.toString(); // 返回加密后的数据
+function hashPassword(plain) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
+    return `scrypt$${salt}$${derived}`;
 }
 
-// 解密函数
-exports.decryptData = function(encryptedData) {
-  const key = CryptoJS.enc.Utf8.parse(SECRET_KEY); // 将密钥字符串转为 WordArray
-  const decrypted = CryptoJS.AES.decrypt(encryptedData, key, {
-    mode: CryptoJS.mode.ECB,
-    padding: CryptoJS.pad.Pkcs7
-  });
-  return decrypted.toString(CryptoJS.enc.Utf8); // 返回解密后的数据
+function isHashedPassword(stored) {
+    return typeof stored === 'string' && stored.startsWith('scrypt$');
 }
 
-// 示例使用
-// const originalText = 'Hello, world!';
-// const encryptedText = encryptData(originalText);
-// console.log('Encrypted Text:', encryptedText);
+function verifyPassword(plain, stored) {
+    if (!stored || typeof plain !== 'string') return false;
+    if (!isHashedPassword(stored)) {
+        // Legacy plaintext fallback before auto-migration
+        return plain === stored;
+    }
+    const parts = stored.split('$');
+    if (parts.length !== 3) return false;
+    const [, salt, hashHex] = parts;
+    const expected = Buffer.from(hashHex, 'hex');
+    const actual = crypto.scryptSync(plain, salt, 64);
+    if (expected.length !== actual.length) return false;
+    return crypto.timingSafeEqual(expected, actual);
+}
 
-// const decryptedText = decryptData(encryptedText);
-// console.log('Decrypted Text:', decryptedText);
+function signToken(payload, secret) {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+    return `${body}.${sig}`;
+}
+
+function verifyToken(token, secret) {
+    if (!token || typeof token !== 'string') return null;
+    const dotIdx = token.indexOf('.');
+    if (dotIdx <= 0) return null;
+    const body = token.slice(0, dotIdx);
+    const sig = token.slice(dotIdx + 1);
+    const expectedSig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+
+    const sigBuf = Buffer.from(sig, 'utf8');
+    const expectedBuf = Buffer.from(expectedSig, 'utf8');
+    if (sigBuf.length !== expectedBuf.length) return null;
+    if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+    try {
+        const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        if (parsed.exp && Date.now() > parsed.exp) return null;
+        return parsed;
+    } catch {
+        return null;
+    }
+}
+
+module.exports = {
+    hashPassword,
+    isHashedPassword,
+    verifyPassword,
+    signToken,
+    verifyToken,
+};

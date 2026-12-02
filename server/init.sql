@@ -1,10 +1,23 @@
-CREATE TABLE online_resume.main (
+CREATE TABLE IF NOT EXISTS online_resume.users (
+	id INT AUTO_INCREMENT PRIMARY KEY,
+	username VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL UNIQUE,
+	display_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' NOT NULL,
+	password VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+	role ENUM('super_admin', 'user') DEFAULT 'user' NOT NULL,
+	is_active TINYINT(1) DEFAULT 1 NOT NULL,
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS online_resume.main (
+	username VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT 'default' NOT NULL,
 	content LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL,
 	created_time DATETIME NULL,
 	update_time DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE online_resume.visitors (
+CREATE TABLE IF NOT EXISTS online_resume.visitors (
+	username VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT 'default' NOT NULL,
 	leave_time DATETIME NULL,
 	created_time DATETIME NULL,
 	country varchar(100) NULL,
@@ -15,7 +28,8 @@ CREATE TABLE online_resume.visitors (
 	id varchar(100) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE online_resume.root (
+CREATE TABLE IF NOT EXISTS online_resume.root (
+	username VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT 'default' NOT NULL,
 	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 	ADMIN_PASSWD varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT 'admin' NOT NULL COMMENT 'admin页面的密码, 简历编辑页面的密码',
@@ -31,14 +45,12 @@ CREATE TABLE online_resume.root (
 	THEME varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT 'default' NULL COMMENT '主题类型， 默认值为 default',
 	DISABLE_TRANSITION tinyint(1) DEFAULT 0 NULL COMMENT '禁用过渡动画， 0 表示不禁用， 1 表示禁用',
 	HIDE_ACCESS_PASSWD tinyint(1) DEFAULT 0 NULL COMMENT '隐藏简历访问密码， 0 表示不隐藏， 1 表示隐藏'
-	
-)
-ENGINE=InnoDB
-DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_0900_ai_ci
-COMMENT='';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+INSERT IGNORE INTO online_resume.users (username, display_name, password, role, is_active)
+VALUES ('default', '默认管理员', 'admin', 'super_admin', 1);
 
 INSERT INTO online_resume.root
-(created_at, updated_at, ADMIN_PASSWD, PASSWD, PASSINPUTPAGE_BG, PASSWD_INPUT_LABEL, SUCCESS_TITLE, SUCCESS_CONTENT, ERROR_TITLE, ERROR_CONTENT, FONT_FAMILY, FONT_WEIGHT, THEME, DISABLE_TRANSITION, HIDE_ACCESS_PASSWD)
-VALUES(CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'admin', '', 'circuit-board', '请输入密码', '成功', '密码正确！', '错误！', '请验证密码输入！', 'font-sans', 'font-normal', 'default', 0, 0);
+(username, created_at, updated_at, ADMIN_PASSWD, PASSWD, PASSINPUTPAGE_BG, PASSWD_INPUT_LABEL, SUCCESS_TITLE, SUCCESS_CONTENT, ERROR_TITLE, ERROR_CONTENT, FONT_FAMILY, FONT_WEIGHT, THEME, DISABLE_TRANSITION, HIDE_ACCESS_PASSWD)
+SELECT 'default', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'admin', '', 'circuit-board', '请输入密码', '成功', '密码正确！', '错误！', '请验证密码输入！', 'font-sans', 'font-normal', 'default', 0, 0
+WHERE NOT EXISTS (SELECT 1 FROM online_resume.root WHERE username = 'default');
