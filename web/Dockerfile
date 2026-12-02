@@ -12,7 +12,7 @@ COPY ./package*.json ./
 
 # 安装依赖
 RUN npm install pnpm -g
-RUN pnpm install
+RUN pnpm install --dangerously-allow-all-builds
 
 # 复制应用程序代码到工作目录
 COPY . .
